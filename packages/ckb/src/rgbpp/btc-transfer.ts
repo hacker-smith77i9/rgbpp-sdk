@@ -1,4 +1,4 @@
-import { BtcTransferCkbVirtualTxParams, BtcTransferCkbVirtualResult, BtcTransferCkbVirtualTx } from '../types/rgbpp';
+import { BtcTransferVirtualTxParams, BtcTransferVirtualTxResult, RgbppCkbVirtualTx } from '../types/rgbpp';
 import { blockchain } from '@ckb-lumos/base';
 import { NoRgbppLiveCellError } from '../error';
 import { append0x, calculateRgbppCellCapacity, u128ToLe, u32ToLe } from '../utils';
@@ -6,13 +6,21 @@ import { calculateCommitment, genRgbppLockScript } from '../utils/rgbpp';
 import { IndexerCell } from '../types';
 import { getRgbppLockDep, getSecp256k1CellDep, getXudtDep } from '../constants';
 
+/**
+ * Generate the virtual ckb transaction for the btc transfer tx
+ * @param collector The collector that collects CKB live cells and transactions
+ * @param xudtTypeBytes The serialized hex string of the XUDT type script
+ * @param rgbppLockArgsList The rgbpp assets cell lock script args array whose data structure is: out_index | bitcoin_tx_id
+ * @param transferAmount The XUDT amount to be transferred
+ * @param isMainnet
+ */
 export const genBtcTransferCkbVirtualTx = async ({
   collector,
   xudtTypeBytes,
   rgbppLockArgsList,
   transferAmount,
   isMainnet,
-}: BtcTransferCkbVirtualTxParams): Promise<BtcTransferCkbVirtualResult> => {
+}: BtcTransferVirtualTxParams): Promise<BtcTransferVirtualTxResult> => {
   const xudtType = blockchain.Script.unpack(xudtTypeBytes) as CKBComponents.Script;
 
   const rgbppLocks = rgbppLockArgsList.map((args) => genRgbppLockScript(args, isMainnet));
@@ -20,7 +28,7 @@ export const genBtcTransferCkbVirtualTx = async ({
   for await (const rgbppLock of rgbppLocks) {
     const cells = await collector.getCells({ lock: rgbppLock, type: xudtType });
     if (!cells || cells.length === 0) {
-      throw new NoRgbppLiveCellError('No rgb++ cells found with the xudt type script and the rgbpp lock args');
+      throw new NoRgbppLiveCellError('No rgbpp cells found with the xudt type script and the rgbpp lock args');
     }
     rgbppCells = [...rgbppCells, ...cells];
   }
@@ -63,7 +71,7 @@ export const genBtcTransferCkbVirtualTx = async ({
     witnesses,
   };
 
-  const virtualTx: BtcTransferCkbVirtualTx = {
+  const virtualTx: RgbppCkbVirtualTx = {
     inputs,
     outputs,
     outputsData,
