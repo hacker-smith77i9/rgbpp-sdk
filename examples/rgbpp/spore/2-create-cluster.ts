@@ -2,7 +2,10 @@ import { Collector, buildRgbppLockArgs, appendCkbTxWitnesses, updateCkbTxWithRea
 import { DataSource, ECPair, bitcoin, NetworkType, sendRgbppUtxos, transactionToHex } from '@rgbpp-sdk/btc';
 import { BtcAssetsApi, BtcAssetsApiError } from '@rgbpp-sdk/service';
 import { scriptToAddress } from '@nervosnetwork/ckb-sdk-utils';
-import { CLUSTER_DATA } from './0-spore-info';
+import { predefinedSporeConfigs } from '@spore-sdk/core'
+import { CLUSTER_DATA } from './0-cluster-info';
+import { registerCustomLockScriptInfos } from '@ckb-lumos/common-scripts/lib/common';
+import { createRgbppScriptInfo } from './script-info';
 
 // BTC SECP256K1 private key
 const BTC_TEST_PRIVATE_KEY = '0000000000000000000000000000000000000000000000000000000000000001';
@@ -11,7 +14,7 @@ const BTC_ASSETS_API_URL = 'https://btc-assets-api.testnet.mibao.pro';
 // https://btc-assets-api.testnet.mibao.pro/docs/static/index.html#/Token/post_token_generate
 const BTC_ASSETS_TOKEN = '';
 
-const launchRgppAsset = async ({ ownerRgbppLockArgs }: { ownerRgbppLockArgs: string }) => {
+const createCluster = async ({ ownerRgbppLockArgs }: { ownerRgbppLockArgs: string }) => {
   const collector = new Collector({
     ckbNodeUrl: 'https://testnet.ckb.dev/rpc',
     ckbIndexerUrl: 'https://testnet.ckb.dev/indexer',
@@ -31,18 +34,23 @@ const launchRgppAsset = async ({ ownerRgbppLockArgs }: { ownerRgbppLockArgs: str
   const service = BtcAssetsApi.fromToken(BTC_ASSETS_API_URL, BTC_ASSETS_TOKEN, 'https://btc-test.app');
   const source = new DataSource(service, networkType);
 
+  registerCustomLockScriptInfos([createRgbppScriptInfo(isMainnet)]);
+
   const ownerLock = {
     ...getRgbppLockScript(isMainnet),
     args: ownerRgbppLockArgs
   }
-  const ownerAddress = scriptToAddress(ownerLock)
+  const ownerAddress = scriptToAddress(ownerLock, isMainnet)
+  console.log(ownerAddress)
 
   const ckbVirtualTxResult = await genCreateClusterCkbVirtualTx({
     clusterParams: {
       data: CLUSTER_DATA,
-      // The BTC transaction Vouts[0] for OP_RETURN and Vouts[1], Vouts[2], ... for RGBPP assets
+      // The BTC transaction Vouts[0] for OP_RETURN, Vouts[1] for cluster and Vouts[2] for change
       toLock: genRgbppLockScript(buildPreLockArgs(1), isMainnet),
+      changeAddress: scriptToAddress(genRgbppLockScript(buildPreLockArgs(2), isMainnet), isMainnet),
       fromInfos: [ownerAddress],
+      config: isMainnet ? predefinedSporeConfigs.Mainnet : predefinedSporeConfigs.Testnet
     },
   });
 
@@ -93,6 +101,6 @@ const launchRgppAsset = async ({ ownerRgbppLockArgs }: { ownerRgbppLockArgs: str
 
 // Use your real BTC UTXO information on the BTC Testnet
 // rgbppLockArgs: outIndexU32 + btcTxId
-launchRgppAsset({
-  ownerRgbppLockArgs: buildRgbppLockArgs(301, '92966139a07e1cce77293df58c360c0a64a83dd651a9a831d37bcf34fa6d882b'),
+createCluster({
+  ownerRgbppLockArgs: buildRgbppLockArgs(1, '2341bbc300ffca85031dfc1dee99580331165ba617d97ad11cb1c614de8c76ec'),
 });
