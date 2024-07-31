@@ -12,6 +12,7 @@ import {
   calculateTransactionFee,
   NoXudtLiveCellError,
   fetchTypeIdCellDeps,
+  getXudtTypeScript,
 } from 'rgbpp/ckb';
 import { CKB_PRIVATE_KEY, ckbAddress, collector, isMainnet } from './env';
 
@@ -139,8 +140,7 @@ const XUDT_TOKEN_INFO: RgbppTokenInfo = {
 transferXudt({
   // The xudtType comes from 1-issue-xudt
   xudtType: {
-    codeHash: '0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb',
-    hashType: 'type',
+    ...getXudtTypeScript(isMainnet),
     args: '0x562e4e8a2f64a3e9c24beb4b7dd002d0ad3b842d0cc77924328e36ad114e3ebe',
   },
   receivers: [
